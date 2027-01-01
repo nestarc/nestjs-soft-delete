@@ -8,13 +8,18 @@ on:
   workflow_dispatch:
     inputs:
       tenancy-ref:
-        description: Optional exact nestjs-tenancy commit SHA; otherwise verify published 0.16.4
+        description: Optional exact nestjs-tenancy commit SHA overriding the published version
         required: false
+        type: string
+      tenancy-version:
+        description: Exact published tenancy version to use without a commit SHA
+        required: true
+        default: '0.18.0'
         type: string
       audit-log-version:
         description: Exact published audit-log version
         required: true
-        default: '0.8.0'
+        default: '0.9.1'
         type: string
 
 permissions:
@@ -22,7 +27,10 @@ permissions:
 
 jobs:
   candidate:
-    name: Latest lifecycle / Node ${{ matrix.node-version }} / Prisma ${{ matrix.prisma-version }}
+    name: >-
+      Tenancy ${{ inputs.tenancy-ref || inputs.tenancy-version || matrix.tenancy-version }}
+      / Audit Log ${{ inputs.audit-log-version || matrix.audit-log-version }}
+      / Node ${{ matrix.node-version }} / Prisma ${{ matrix.prisma-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -30,6 +38,9 @@ jobs:
       matrix:
         node-version: ['22.23.4', '24.22.1']
         prisma-version: ['6.19.3', '7.10.1']
+        # Exercise each upgrade independently. A dispatch selects just one pair per runtime.
+        tenancy-version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["manual"]' || '["0.16.4","0.18.0"]') }}
+        audit-log-version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["manual"]' || '["0.8.0","0.9.1"]') }}
     services:
       postgres:
         image: postgres:15-alpine
@@ -83,12 +94,13 @@ jobs:
           if [ -n "$TENANCY_TARBALL" ]; then
             args+=(--tenancy-tarball "$TENANCY_TARBALL")
           else
-            args+=(--tenancy-version 0.16.4)
+            args+=(--tenancy-version "$TENANCY_VERSION")
           fi
           npm run test:e2e:tenancy-candidate -- "${args[@]}"
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/soft_delete_test
-          AUDIT_LOG_VERSION: ${{ inputs.audit-log-version || '0.8.0' }}
+          TENANCY_VERSION: ${{ inputs.tenancy-version || matrix.tenancy-version }}
+          AUDIT_LOG_VERSION: ${{ inputs.audit-log-version || matrix.audit-log-version }}
           PRISMA_VERSION: ${{ matrix.prisma-version }}
           TENANCY_TARBALL: ${{ steps.tenancy.outputs.tarball }}
           TENANCY_CANDIDATE_SHA: ${{ inputs.tenancy-ref }}
@@ -97,6 +109,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lifecycle-node-${{ matrix.node-version }}-prisma-${{ matrix.prisma-version }}
+          name: lifecycle-node-${{ matrix.node-version }}-prisma-${{ matrix.prisma-version }}-tenancy-${{ matrix.tenancy-version }}-audit-${{ matrix.audit-log-version }}
           path: ${{ runner.temp }}/lifecycle-report.json
           if-no-files-found: warn

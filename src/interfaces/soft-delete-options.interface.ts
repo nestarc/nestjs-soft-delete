@@ -39,7 +39,7 @@ export interface SoftDeleteModuleOptions {
   /**
    * Require the @nestarc/audit-log atomic lifecycle bridge. Apply audit-log
    * before soft-delete and run mutations inside withAuditTransaction().
-   * For tenancy 0.16.4, pass tenancyTransactionCallback() to that owner on a
+   * With tenancy 0.16.4 or 0.18.0, pass tenancyTransactionCallback() on a
    * dedicated lifecycle client without the per-query tenancy extension.
    */
   auditLifecycle?: 'atomic-required';

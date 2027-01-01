@@ -16,14 +16,37 @@ const tenancy = {
   version: '0.16.4',
   engines: { node: '^22.23.4 || ^24.22.1' },
 };
-const range = '^0.15.0 || ^0.16.0';
+const { peerDependencies, peerDependenciesMeta } = require('../package.json');
+const range = peerDependencies[tenancy.name];
 
 test('published defaults pin the verified trio and consumer Prisma version', () => {
   assert.deepEqual(parseArguments([]), {
-    tenancyVersion: '0.16.4',
-    auditLogVersion: '0.8.0',
+    tenancyVersion: '0.18.0',
+    auditLogVersion: '0.9.1',
     prismaVersion: '7.10.1',
   });
+});
+
+test('optional peers admit the baseline and current pairs without including unverified minors', () => {
+  for (const [name, supported, excluded] of [
+    [tenancy.name, ['0.15.0', '0.16.4', '0.18.0'], ['0.17.0', '0.19.0']],
+    [
+      '@nestarc/audit-log',
+      ['0.4.1', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.1'],
+      ['0.9.0', '0.10.0'],
+    ],
+  ]) {
+    assert.equal(peerDependenciesMeta[name].optional, true);
+    for (const version of supported) {
+      validateManifest({ name, version }, name, peerDependencies[name]);
+    }
+    for (const version of excluded) {
+      assert.throws(
+        () => validateManifest({ name, version }, name, peerDependencies[name]),
+        /outside/,
+      );
+    }
+  }
 });
 
 test('ambiguous or ranged dependency selectors are rejected', () => {
@@ -74,10 +97,6 @@ test('candidate validation rejects wrong identity, unsupported peers, and malfor
   assert.throws(
     () => validateManifest({ ...tenancy, name: 'other' }, tenancy.name, range),
     /Expected/,
-  );
-  assert.throws(
-    () => validateManifest({ ...tenancy, version: '0.17.0' }, tenancy.name, range),
-    /outside/,
   );
   assert.throws(
     () => validateManifest({ ...tenancy, engines: { node: 'not-semver' } }, tenancy.name, range),

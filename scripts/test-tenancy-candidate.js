@@ -20,7 +20,7 @@ const INSTALL_ARGS = [
   '--no-fund',
 ];
 const USAGE =
-  'Usage: npm run test:e2e:tenancy-candidate -- [--tenancy-version 0.16.4 | --tenancy-tarball /path/candidate.tgz] [--audit-log-version 0.8.0] [--prisma-version 7.10.1] [--report /path/report.json]';
+  'Usage: npm run test:e2e:tenancy-candidate -- [--tenancy-version 0.18.0 | --tenancy-tarball /path/candidate.tgz] [--audit-log-version 0.9.1] [--prisma-version 7.10.1] [--report /path/report.json]';
 
 function npmInvocation(args) {
   return process.env.npm_execpath
@@ -85,9 +85,11 @@ function parseArguments(argv) {
   }
   if (options.tenancyVersion && options.tenancyTarball)
     throw new Error('Choose --tenancy-version or --tenancy-tarball, not both');
-  if (!options.tenancyTarball) options.tenancyVersion ??= '0.16.4';
   // Retain the original tarball-only command's baseline audit dependency.
-  if (!options.tenancyTarball) options.auditLogVersion ??= '0.8.0';
+  if (!options.tenancyTarball) {
+    options.tenancyVersion ??= '0.18.0';
+    options.auditLogVersion ??= '0.9.1';
+  }
   options.prismaVersion ??= '7.10.1';
   for (const key of ['tenancyVersion', 'auditLogVersion', 'prismaVersion']) {
     if (options[key]) exactVersion(options[key], key);
@@ -209,7 +211,8 @@ function installCheckout(root, tenancy, audit, temporaryRoot, env) {
   fs.mkdirSync(checkout);
   copyCheckout(root, checkout);
   const manifestPath = path.join(checkout, 'package.json');
-  const manifest = readJson(manifestPath);
+  const originalManifest = fs.readFileSync(manifestPath, 'utf8');
+  const manifest = JSON.parse(originalManifest);
   manifest.devDependencies[TENANCY] = `file:${tenancy.tarball}`;
   manifest.devDependencies[AUDIT_LOG] = `file:${audit.tarball}`;
   writeJson(manifestPath, manifest);
@@ -227,6 +230,8 @@ function installCheckout(root, tenancy, audit, temporaryRoot, env) {
   }
   runNpm(['run', 'test:types'], { cwd: checkout, env });
   runNpm(['run', 'test:e2e:cross-package'], { cwd: checkout, env });
+  // Only the test installation needs file: overrides. Keep scratch paths out of the package.
+  fs.writeFileSync(manifestPath, originalManifest);
   return checkout;
 }
 
@@ -299,7 +304,7 @@ function verifyPackedConsumer(
     { cwd: consumer, env, stdio: 'inherit' },
   );
   if (modern) {
-    for (const file of ['schema.prisma', 'verify.mjs'])
+    for (const file of ['schema.prisma', 'public-api.ts', 'verify.mjs'])
       fs.copyFileSync(
         path.join(checkout, 'test', 'consumer-audit-lifecycle', file),
         path.join(consumer, file),
@@ -324,6 +329,22 @@ function verifyPackedConsumer(
     execFileSync(
       process.execPath,
       ['node_modules/prisma/build/index.js', 'generate', '--schema=schema.prisma'],
+      { cwd: consumer, env, stdio: 'inherit' },
+    );
+    // Compile against the consumer's generated client and all three installed packages.
+    execFileSync(
+      process.execPath,
+      [
+        path.join(checkout, 'node_modules/typescript/bin/tsc'),
+        '--strict',
+        '--noEmit',
+        '--skipLibCheck',
+        '--module',
+        'NodeNext',
+        '--target',
+        'ES2022',
+        'public-api.ts',
+      ],
       { cwd: consumer, env, stdio: 'inherit' },
     );
     execFileSync(process.execPath, ['verify.mjs'], {

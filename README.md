@@ -143,10 +143,10 @@ npm install @prisma/adapter-pg pg
 npm install @nestjs/event-emitter
 
 # For atomic audit lifecycle evidence (Node ^22.23.4 || ^24.22.1)
-npm install @nestarc/audit-log@0.8.0
+npm install --save-exact @nestarc/audit-log@0.9.1
 
 # Optional tenant context and transaction composition
-npm install @nestarc/tenancy@0.16.4
+npm install --save-exact @nestarc/tenancy@0.18.0
 
 # For scheduled purge jobs
 npm install @nestjs/schedule
@@ -167,30 +167,35 @@ covered for the shared extension package boundary:
 | 24 | 11 | 7 | lint, unit tests, build, PostgreSQL E2E |
 
 Soft-delete's Node.js range remains `^20.19.0 || ^22.12.0 || >=24.0.0`.
-The optional tenancy integration continues to accept tenancy 0.15.x and 0.16.x;
-check the selected tenancy patch's engine requirement. In particular, tenancy
-0.16.4 and audit-log 0.8.0 require Node.js `^22.23.4 || ^24.22.1`. That stricter
-range applies to this three-package composition, not to standalone soft-delete.
-Node.js 20 consumers can continue using soft-delete without tenancy or with
-compatible tenancy 0.15.x and audit-log versions. NestJS 10/11 remains the shared
-NestJS range; audit-log's separate NestJS 12 support does not extend it.
-
 Cascade and relation filters require explicit DMMF metadata on every supported
-Prisma version. The atomic lifecycle bridge retains audit-log
-`^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0` and adds `^0.8.0` in **0.7.6**.
-Upgrade soft-delete from 0.7.5 or earlier before adding audit-log 0.8.0.
-For the current audited lifecycle composition:
+Prisma version.
+
+### Optional Tenancy and Audit Log integrations
+
+Soft-delete **0.7.7** adds `@nestarc/tenancy ^0.18.0` and
+`@nestarc/audit-log ^0.9.1` to the existing optional peer ranges. Both packages
+remain optional. Tenancy 0.17.x and Audit Log 0.9.0 are outside these ranges.
+The current combination requires Node.js `^22.23.4 || ^24.22.1`, NestJS 10/11
+and Prisma 6/7. Check the individual engine ranges when using older versions.
+
+Install the three packages together with strict peer resolution:
 
 ```bash
-npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.6 @nestarc/audit-log@0.8.0 @nestarc/tenancy@0.16.4
+npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7 @nestarc/audit-log@0.9.1 @nestarc/tenancy@0.18.0
 ```
 
-The dedicated composition checks run on Node.js 22.23.4 and 24.22.1 with Prisma
-6.19.3 and 7.10.1 consumers, including actual PostgreSQL RLS and rollback checks.
-The atomic capability handshake is unchanged. The development baseline remains
-exactly `@nestarc/audit-log@0.4.1` with `@nestarc/tenancy@0.15.0`, while the
-[composition runner](#project-validation) installs the selected packages in an
-isolated consumer and checks the latest callback-based transaction path.
+For a staged upgrade from 0.7.6, upgrade soft-delete first. Keep Tenancy 0.16.4
+and Audit Log 0.8.0 while moving audit-owned transactions to the
+[explicit callback](#atomic-audit-log-integration). Before upgrading Tenancy,
+remove `interactiveTransactionSupport` and review the
+[Tenancy transaction migration](https://nestarc.dev/packages/tenancy/migration#upgrade-to-0-17-0).
+Then upgrade Tenancy to 0.18.0 and Audit Log to 0.9.1, checking isolation and
+rollback after each step. Soft-delete requires no schema migration for this update.
+
+The [composition runner](#project-validation) checks all four combinations of
+Tenancy 0.16.4/0.18.0 and Audit Log 0.8.0/0.9.1 against PostgreSQL with NestJS
+11.2.1, Node.js 22.23.4/24.22.1 and Prisma 6.19.3/7.10.1. The development
+baseline stays on Audit Log 0.4.1 and Tenancy 0.15.0.
 
 ---
 
@@ -388,7 +393,7 @@ For authoritative lifecycle evidence, configure `auditLifecycle: 'atomic-require
 on the soft-delete extension and module, and apply audit-log before soft-delete.
 The lifecycle client must execute its writes inside `withAuditTransaction()`.
 
-For **audit-log 0.8.0 + tenancy 0.16.4**, derive a dedicated lifecycle client from
+For **audit-log 0.9.1 + tenancy 0.18.0**, derive a dedicated lifecycle client from
 the base Prisma client with `audit → soft-delete`. Pass
 `tenancyTransactionCallback(tenancyService, work)` to `withAuditTransaction()` so
 the authorized tenant is bound to the same database connection before work begins.
@@ -480,8 +485,8 @@ For Nest registration, use
 `SoftDeleteModule.forRoot({ ...lifecycle.softDeleteOptions, prismaServiceToken: LIFECYCLE_PRISMA })`.
 This also creates the configured cascade handler for restore operations. See the
 [complete NestJS provider example](https://nestarc.dev/guide/prisma-extension-chaining#register-the-lifecycle-client-with-nest)
-for the same wiring pattern; use soft-delete 0.7.6, audit-log 0.8.0, and tenancy
-0.16.4 for this composition.
+for the same wiring pattern. Use the [version pins above](#optional-tenancy-and-audit-log-integrations)
+when following an example written for an older combination.
 
 Resolve and authorize the tenant before calling `transact`. HTTP applications can
 use the context established by `TenancyModule`; background workers must enter an
@@ -863,7 +868,7 @@ Version 0.7.5 fixes the packed root/testing boundary: matching CommonJS entry po
 
 `TestSoftDeleteModule.register()` now creates the same cascade handler as the production module when `cascade` is configured. Supply the same cascade options and explicit DMMF to the extension and the testing module; missing DMMF fails during module initialization. The module remains a lightweight service fixture, without the production module's HTTP middleware or interceptor.
 
-The example below targets the **0.7.6** build. The earlier **0.7.4** npm tarball bundles separate root/testing service tokens and context stores and does not install a cascade handler in `TestSoftDeleteModule`. If you still use 0.7.4, use `SoftDeleteModule` for integration fixtures and query unextended Prisma delegates when asserting deleted rows.
+The example below targets the **0.7.7** build. The earlier **0.7.4** npm tarball bundles separate root/testing service tokens and context stores and does not install a cascade handler in `TestSoftDeleteModule`. If you still use 0.7.4, use `SoftDeleteModule` for integration fixtures and query unextended Prisma delegates when asserting deleted rows.
 
 ### Integration example
 
@@ -999,14 +1004,18 @@ tarball, then builds and packs this soft-delete checkout. Run it with a disposab
 PostgreSQL database and Node.js satisfying every selected package's engine range:
 
 ```bash
-# Defaults: tenancy 0.16.4, audit-log 0.8.0, packed-consumer Prisma 7.10.1.
+# Defaults: tenancy 0.18.0, audit-log 0.9.1, packed-consumer Prisma 7.10.1.
 npm run test:e2e:tenancy-candidate -- \
   --report /tmp/soft-delete-lifecycle-report.json
+
+# Upgrade tenancy first while retaining the previous audit-log release.
+npm run test:e2e:tenancy-candidate -- \
+  --tenancy-version 0.18.0 --audit-log-version 0.8.0
 
 # An explicit release candidate; no sibling repositories are auto-discovered.
 npm run test:e2e:tenancy-candidate -- \
   --tenancy-tarball /absolute/path/to/tenancy-candidate.tgz \
-  --audit-log-version 0.8.0 \
+  --audit-log-version 0.9.1 \
   --report /tmp/soft-delete-candidate-report.json
 
 # Retained published baseline, using the same runner.
@@ -1016,7 +1025,7 @@ npm run test:e2e:tenancy-candidate -- \
 
 `--tenancy-version` and `--tenancy-tarball` are mutually exclusive.
 `--tenancy-tarball` alone retains the legacy audit-log development baseline;
-select `--audit-log-version 0.8.0` explicitly for the latest callback composition.
+select `--audit-log-version 0.9.1` explicitly for the current callback composition.
 `--prisma-version` selects the exact Prisma version for the packed consumer; source
 E2E tests continue to use this repository's Prisma toolchain.
 
@@ -1027,12 +1036,11 @@ checks PostgreSQL RLS isolation, tenant-context rejection, and rollback in a fre
 packed consumer. Baseline versions keep their existing transaction composition.
 
 CI retains the baseline lint, unit tests, public declarations, packed testing
-consumer, and PostgreSQL E2E checks. The tenancy-candidate workflow separately
-checks the latest trio on Node.js 22.23.4 and 24.22.1 with Prisma 6/7 consumers;
-manual dispatch can select an exact published audit-log version or an immutable
-tenancy commit SHA; without a SHA it uses published tenancy 0.16.4.
-Tagged releases run both the published-baseline bridge and the latest audited
-lifecycle gate before `npm publish`.
+consumer, and PostgreSQL E2E checks. The tenancy-candidate workflow checks the
+four peer combinations above, including the generated Prisma client's transaction
+types. Manual dispatch selects one exact pair across the same runtimes. An optional
+tenancy commit SHA overrides the published tenancy version. Tagged releases check
+the baseline and all four pairs with Prisma 7 before `npm publish`.
 
 ---
 
@@ -1274,7 +1282,7 @@ Prisma version if you use this metadata path. See [DMMF metadata with Prisma 7](
 Standalone mode does not create a transaction. For authoritative audit evidence, use
 `@nestarc/audit-log` atomic mode, apply audit-log before soft-delete, configure
 `auditLifecycle: 'atomic-required'`, and run lifecycle mutations inside
-`withAuditTransaction()`. With tenancy 0.16.4, wrap its callback with
+`withAuditTransaction()`. With tenancy 0.16.4 or 0.18.0, wrap its callback with
 `tenancyTransactionCallback()` on a lifecycle client without the per-query tenancy
 extension. Soft-delete/restore/purge, their record-level audit rows, and cascade
 work then commit or roll back together. Calls outside the helper fail closed.

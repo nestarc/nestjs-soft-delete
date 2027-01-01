@@ -68,8 +68,15 @@ jobs:
       - name: Packed Testing Consumer
         run: node scripts/test-testing-consumer.mjs
 
-      - name: Latest audited lifecycle compatibility
-        run: npm run test:e2e:tenancy-candidate -- --tenancy-version 0.16.4 --audit-log-version 0.8.0 --prisma-version 7.10.1 --report "$RUNNER_TEMP/soft-delete-lifecycle.json"
+      - name: Previous and current audited lifecycle compatibility
+        run: |
+          for tenancy in 0.16.4 0.18.0; do
+            for audit in 0.8.0 0.9.1; do
+              npm run test:e2e:tenancy-candidate -- \
+                --tenancy-version "$tenancy" --audit-log-version "$audit" --prisma-version 7.10.1 \
+                --report "$RUNNER_TEMP/soft-delete-lifecycle-$tenancy-$audit.json"
+            done
+          done
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/soft_delete_test
 
