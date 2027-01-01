@@ -176,6 +176,15 @@ try {
     assert.equal(calls, 0);
   });
 
+  await check('rejects a cross-tenant soft-delete without adding audit rows', async () => {
+    await assert.rejects(
+      transact('A', (tx) => tx.document.delete({ where: { id: 'b' } })),
+      (error) => error.code === 'P2025' || /not found|no record/i.test(error.message),
+    );
+    assert.equal((await document('b')).deleted_at, null);
+    assert.deepEqual(await audits('b'), []);
+  });
+
   await check('commits concurrent tenant-scoped deletes and matching audit evidence', async () => {
     await concurrentTransactions(async (tenant, tx) => {
       const id = tenant.toLowerCase();

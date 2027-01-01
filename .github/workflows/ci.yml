@@ -78,3 +78,17 @@ jobs:
         run: npm run test:e2e
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/soft_delete_test
+
+      - name: Verify the trash bin with the published example pin and the packed checkout
+        env:
+          DATABASE_URL: postgresql://test:test@127.0.0.1:5432/soft_delete_test
+        run: |
+          npm run build
+          archive=$(npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          cd examples/trash-bin
+          npm ci --strict-peer-deps
+          npm ls @nestarc/soft-delete @nestjs/core @prisma/client
+          npm test
+          npm install --no-save --ignore-scripts --strict-peer-deps "$RUNNER_TEMP/$archive"
+          node -e "require('node:assert/strict').equal(require('./node_modules/@nestarc/soft-delete/package.json').version, require('../../package.json').version)"
+          npm test

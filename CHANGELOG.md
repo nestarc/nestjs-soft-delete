@@ -4,6 +4,31 @@ All notable changes to `@nestarc/soft-delete` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.7] - 2027-01-01
+
+### Changed
+
+- Accept optional `@nestarc/tenancy ^0.18.0` and `@nestarc/audit-log ^0.9.1`
+  while retaining the existing peer ranges and standalone runtime requirements.
+  The lifecycle client continues to use `tenancyTransactionCallback()` with
+  `withAuditTransaction()`. No soft-delete schema change is required.
+- Default the published-package verification command to Tenancy 0.18.0 and
+  Audit Log 0.9.1. The tarball-only command keeps its previous audit baseline.
+
+### Added
+
+- Add a PostgreSQL trash bin example, an adoption checklist and separate setup
+  commands for existing applications and a pinned NestJS 11 trial.
+- Verify each upgrade separately and together with the previous versions,
+  Tenancy 0.16.4 and Audit Log 0.8.0, using Prisma 6 and 7 consumers.
+- Check the generated transaction types and verify that a cross-tenant soft
+  delete leaves both the target row and its audit history unchanged.
+
+### Fixed
+
+- Remove absolute build paths from CommonJS source maps and restore the original
+  package manifest before packing the test consumer's soft-delete dependency.
+
 ## [0.7.6] - 2026-11-15
 
 ### Changed
