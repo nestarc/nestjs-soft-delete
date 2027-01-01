@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Add a PostgreSQL trash bin example, an adoption checklist and separate setup
+  commands for existing applications and a pinned NestJS 11 trial.
 - Verify each upgrade separately and together with the previous versions,
   Tenancy 0.16.4 and Audit Log 0.8.0, using Prisma 6 and 7 consumers.
 - Check the generated transaction types and verify that a cross-tenant soft

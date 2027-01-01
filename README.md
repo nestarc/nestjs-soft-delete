@@ -6,10 +6,29 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docs](https://img.shields.io/badge/docs-nestarc.dev-blue.svg)](https://nestarc.dev/packages/soft-delete/)
 
-> **A NestJS-first soft-delete toolkit for Prisma.**
-> Adds cascade, restore, purge, lifecycle events, route decorators, and actor tracking around a Prisma client extension.
+Build a **trash bin for NestJS and Prisma**. Use the extended client to hide
+deleted rows from normal reads, let authorized admins restore them and purge
+expired rows on a schedule you control.
 
-[Quick Start](#quick-start) · [Why this library?](#why-nestarcsoft-delete) · [How It Works](#how-it-works) · [API Reference](#api-reference) · [Docs](https://nestarc.dev/packages/soft-delete/)
+[Try the trash bin](./examples/trash-bin/README.md) · [Adoption guide](https://nestarc.dev/packages/soft-delete/agent-guide) · [한국어 가이드](https://nestarc.dev/ko/packages/soft-delete/agent-guide) · [Install](#installation) · [Compatibility](#compatibility)
+
+## Should you use this package?
+
+| Requirement | Decision |
+| --- | --- |
+| Several models need consistent trash, restore, actor tracking or retention | Pilot one model on NestJS 10/11 and Prisma 5/6/7. The example uses NestJS 11 and Prisma 7. |
+| One table already has reliable `deletedAt` filters and restore logic | Keep the existing repository if it passes the same checks. |
+| A restore must never revive a child deleted independently | Keep cascade restore disabled. Its **±1 second** window can include an earlier deletion. Track a deletion operation ID in your own transaction for exact membership. |
+| NestJS 12, automatic filtering of to-one relations, or nested write interception | These requirements are outside the current contract. |
+
+**Before adopting**, verify that normal reads hide a deleted row, an ordinary
+user gets HTTP 403 on admin routes, and an authorized restore brings back the
+row. The app owns authorization. `@OnlyDeleted()` and `@WithDeleted()` select
+rows. Raw Prisma delegates can still permanently delete them.
+
+For nested lists, enable [relation filters](#relation-filters) and provide
+full DMMF. For `deletedBy`, authenticate before the actor middleware runs.
+If a guard first sets `req.user`, the middleware has already read it.
 
 ---
 
@@ -115,41 +134,54 @@ flowchart LR
 
 ## Installation
 
-```bash
-npm install @nestarc/soft-delete
-# or
-yarn add @nestarc/soft-delete
-# or
-pnpm add @nestarc/soft-delete
-```
+### Existing NestJS app
 
-**Required peer dependencies** (install if not already present):
+Check the installed versions first. Keep the app's NestJS and Prisma majors.
+This example uses the published 0.7.6 baseline. For Tenancy 0.18.0 or Audit
+Log 0.9.1, check [Compatibility](#compatibility) before installing.
 
 ```bash
-npm install @nestjs/common @nestjs/core @prisma/client reflect-metadata rxjs
+node --version
+npm ls @nestjs/common @nestjs/core @prisma/client prisma
+npm view @nestarc/soft-delete@0.7.6 version peerDependencies
+npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.6
+npm ls @nestarc/soft-delete @nestjs/common @nestjs/core @prisma/client
 ```
 
-Prisma 7 direct database connections also require the adapter for your database.
-For PostgreSQL:
+### Empty PostgreSQL trial
+
+Start in a new project with Node 24.23.0. This reproducible baseline pins the
+published 0.7.6 package. Installing unversioned NestJS dependencies afterwards
+can upgrade the project to NestJS 12 and invalidate its peer dependencies.
 
 ```bash
-npm install @prisma/adapter-pg pg
+npm install --strict-peer-deps --save-exact @nestarc/soft-delete@0.7.6 \
+  @nestjs/common@11.2.12 @nestjs/core@11.2.12 @nestjs/platform-express@11.2.12 \
+  @prisma/client@7.10.1 @prisma/adapter-pg@7.10.1 pg@8.23.1 \
+  reflect-metadata@0.2.2 rxjs@7.8.2
+npm install --save-dev --save-exact --strict-peer-deps prisma@7.10.1 dotenv@16.6.1 \
+  typescript@5.9.3 @types/node@24.19.5 @types/pg@8.20.3
+npm ls @nestarc/soft-delete @nestjs/common @nestjs/core @prisma/client prisma
 ```
 
-**Optional integrations:**
+The [runnable NestJS example](./examples/trash-bin/README.md) includes a lockfile
+and a PostgreSQL smoke test. You can also [download the standalone example](https://nestarc.dev/packages/soft-delete/agent-guide#try-it).
+For an existing app, match the driver adapter to the Prisma client.
+
+### Optional integrations for the NestJS 11 baseline
 
 ```bash
 # For lifecycle events
-npm install @nestjs/event-emitter
+npm install --strict-peer-deps @nestjs/event-emitter@3
 
 # For atomic audit lifecycle evidence (Node ^22.23.4 || ^24.22.1)
-npm install --save-exact @nestarc/audit-log@0.9.1
+npm install --strict-peer-deps --save-exact @nestarc/audit-log@0.8.0
 
 # Optional tenant context and transaction composition
-npm install --save-exact @nestarc/tenancy@0.18.0
+npm install --strict-peer-deps --save-exact @nestarc/tenancy@0.16.4
 
 # For scheduled purge jobs
-npm install @nestjs/schedule
+npm install --strict-peer-deps @nestjs/schedule@5
 ```
 
 ---
@@ -178,10 +210,14 @@ remain optional. Tenancy 0.17.x and Audit Log 0.9.0 are outside these ranges.
 The current combination requires Node.js `^22.23.4 || ^24.22.1`, NestJS 10/11
 and Prisma 6/7. Check the individual engine ranges when using older versions.
 
-Install the three packages together with strict peer resolution:
+The 0.7.6 release excludes Tenancy 0.18.0 and Audit Log 0.9.1. For **0.7.7**,
+check the registry before installing. If it is still a release candidate,
+follow the [local tarball instructions](./examples/trash-bin/README.md).
+Use the following combination only after npm lists 0.7.7:
 
 ```bash
-npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7 @nestarc/audit-log@0.9.1 @nestarc/tenancy@0.18.0
+npm view @nestarc/soft-delete@0.7.7 version && \
+  npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7 @nestarc/audit-log@0.9.1 @nestarc/tenancy@0.18.0
 ```
 
 For a staged upgrade from 0.7.6, upgrade soft-delete first. Keep Tenancy 0.16.4
@@ -243,6 +279,16 @@ export default defineConfig({
 If a soft-deleted model has values that must be unique among active rows, add an
 active-row unique index in your database migration. A plain `@unique` still
 counts soft-deleted rows. See [Unique Constraint Strategy](#unique-constraint-strategy).
+
+Set `DATABASE_URL` to an isolated development database. Review the generated
+migration before applying it and regenerate the client.
+
+```bash
+npx prisma migrate dev --create-only --name add_soft_delete
+# Review the generated SQL before continuing.
+npx prisma migrate dev
+npx prisma generate
+```
 
 ### 2. Set up PrismaService
 
@@ -345,10 +391,16 @@ export class AppModule {}
 
 ### 4. Use in a controller
 
+The example assumes your authentication middleware sets `req.user` before
+`SoftDeleteActorMiddleware`. Supply your application's `AdminGuard` to
+authorize access to deleted records. The [trash bin example](./examples/trash-bin/README.md)
+shows how to test this with two simulated identities.
+
 ```typescript
 // users.controller.ts
-import { Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { SoftDeleteService, WithDeleted } from '@nestarc/soft-delete';
+import { AdminGuard } from './admin.guard';
 import { PrismaService } from './prisma.service';
 
 @Controller('users')
@@ -360,6 +412,7 @@ export class UsersController {
 
   // Soft-deletes the user (sets deletedAt) via the extended client
   @Delete(':id')
+  @UseGuards(AdminGuard)
   remove(@Param('id') id: string) {
     return this.prisma.client.user.delete({ where: { id: +id } });
   }
@@ -372,6 +425,7 @@ export class UsersController {
 
   // Include soft-deleted users in results
   @Get('all')
+  @UseGuards(AdminGuard)
   @WithDeleted()
   findAllIncludingDeleted() {
     return this.prisma.client.user.findMany();
@@ -379,6 +433,7 @@ export class UsersController {
 
   // Restore a soft-deleted user
   @Post(':id/restore')
+  @UseGuards(AdminGuard)
   restore(@Param('id') id: string) {
     return this.softDelete.restore('User', { id: +id });
   }
@@ -679,6 +734,11 @@ If `relationFilters` is enabled and no DMMF metadata is available, setup throws
 
 ## Cascade Configuration
 
+Restore uses a **±1 second** window around the parent's deletion time.
+A child deleted independently 500 ms earlier can reappear. If your application
+requires exact membership, keep cascade disabled and record an operation ID.
+Configure the same cascade graph and DMMF on both the extension and the module.
+
 Define parent-to-children relationships to automatically cascade soft-delete and restore operations.
 
 ```typescript
@@ -742,7 +802,7 @@ or build, and keep the explicit `dmmf` boundary in your code.
 Enable events and install `@nestjs/event-emitter`:
 
 ```bash
-npm install @nestjs/event-emitter
+npm install --strict-peer-deps @nestjs/event-emitter@3
 ```
 
 ```typescript
@@ -825,7 +885,7 @@ cascade is configured.
 Use `SoftDeleteService.purge()` with `@nestjs/schedule` to permanently remove old soft-deleted records on a schedule.
 
 ```bash
-npm install @nestjs/schedule
+npm install --strict-peer-deps @nestjs/schedule@5
 ```
 
 ```typescript
