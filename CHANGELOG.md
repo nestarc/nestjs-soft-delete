@@ -4,7 +4,7 @@ All notable changes to `@nestarc/soft-delete` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [0.7.7] - Unreleased
+## [0.7.7] - 2027-01-01
 
 ### Changed
 

@@ -137,25 +137,23 @@ flowchart LR
 ### Existing NestJS app
 
 Check the installed versions first. Keep the app's NestJS and Prisma majors.
-This example uses the published 0.7.6 baseline. For Tenancy 0.18.0 or Audit
-Log 0.9.1, check [Compatibility](#compatibility) before installing.
+Check [Compatibility](#compatibility) before adding Tenancy or Audit Log.
 
 ```bash
 node --version
 npm ls @nestjs/common @nestjs/core @prisma/client prisma
-npm view @nestarc/soft-delete@0.7.6 version peerDependencies
-npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.6
+npm view @nestarc/soft-delete@0.7.7 version peerDependencies
+npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7
 npm ls @nestarc/soft-delete @nestjs/common @nestjs/core @prisma/client
 ```
 
 ### Empty PostgreSQL trial
 
-Start in a new project with Node 24.23.0. This reproducible baseline pins the
-published 0.7.6 package. Installing unversioned NestJS dependencies afterwards
+Start in a new project with Node 24.23.0. Installing unversioned NestJS dependencies afterwards
 can upgrade the project to NestJS 12 and invalidate its peer dependencies.
 
 ```bash
-npm install --strict-peer-deps --save-exact @nestarc/soft-delete@0.7.6 \
+npm install --strict-peer-deps --save-exact @nestarc/soft-delete@0.7.7 \
   @nestjs/common@11.2.12 @nestjs/core@11.2.12 @nestjs/platform-express@11.2.12 \
   @prisma/client@7.10.1 @prisma/adapter-pg@7.10.1 pg@8.23.1 \
   reflect-metadata@0.2.2 rxjs@7.8.2
@@ -164,8 +162,9 @@ npm install --save-dev --save-exact --strict-peer-deps prisma@7.10.1 dotenv@16.6
 npm ls @nestarc/soft-delete @nestjs/common @nestjs/core @prisma/client prisma
 ```
 
-The [runnable NestJS example](./examples/trash-bin/README.md) includes a lockfile
-and a PostgreSQL smoke test. You can also [download the standalone example](https://nestarc.dev/packages/soft-delete/agent-guide#try-it).
+[Download the standalone example](https://nestarc.dev/packages/soft-delete/agent-guide#try-it)
+for a lockfile and a PostgreSQL smoke test. The [repository fixture](./examples/trash-bin/README.md)
+also tests the previous 0.7.6 release for comparison.
 For an existing app, match the driver adapter to the Prisma client.
 
 ### Optional integrations for the NestJS 11 baseline
@@ -175,10 +174,10 @@ For an existing app, match the driver adapter to the Prisma client.
 npm install --strict-peer-deps @nestjs/event-emitter@3
 
 # For atomic audit lifecycle evidence (Node ^22.23.4 || ^24.22.1)
-npm install --strict-peer-deps --save-exact @nestarc/audit-log@0.8.0
+npm install --strict-peer-deps --save-exact @nestarc/audit-log@0.9.1
 
 # Optional tenant context and transaction composition
-npm install --strict-peer-deps --save-exact @nestarc/tenancy@0.16.4
+npm install --strict-peer-deps --save-exact @nestarc/tenancy@0.18.0
 
 # For scheduled purge jobs
 npm install --strict-peer-deps @nestjs/schedule@5
@@ -210,14 +209,10 @@ remain optional. Tenancy 0.17.x and Audit Log 0.9.0 are outside these ranges.
 The current combination requires Node.js `^22.23.4 || ^24.22.1`, NestJS 10/11
 and Prisma 6/7. Check the individual engine ranges when using older versions.
 
-The 0.7.6 release excludes Tenancy 0.18.0 and Audit Log 0.9.1. For **0.7.7**,
-check the registry before installing. If it is still a release candidate,
-follow the [local tarball instructions](./examples/trash-bin/README.md).
-Use the following combination only after npm lists 0.7.7:
+For a new project with both integrations, install the verified combination:
 
 ```bash
-npm view @nestarc/soft-delete@0.7.7 version && \
-  npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7 @nestarc/audit-log@0.9.1 @nestarc/tenancy@0.18.0
+npm install --save-exact --strict-peer-deps @nestarc/soft-delete@0.7.7 @nestarc/audit-log@0.9.1 @nestarc/tenancy@0.18.0
 ```
 
 For a staged upgrade from 0.7.6, upgrade soft-delete first. Keep Tenancy 0.16.4
